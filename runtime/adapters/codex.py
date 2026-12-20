@@ -101,4 +101,4 @@ class CodexAdapter(ShimAdapterBase):
         ]
 
     def _is_success(self, return_code: int, stdout_text: str, stderr_text: str) -> bool:
-        return return_code == 0
+        return return_code == 0 and self.decode_transport(stdout_text).status == "succeeded"

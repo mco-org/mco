@@ -32,6 +32,10 @@ class CurrentCliAdapterTests(unittest.TestCase):
         raw = '{"type": "turn.completed", "usage": {"input_tokens": 1}}\n'
         self.assertTrue(CodexAdapter()._is_success(0, raw, "MCP client warning"))
 
+    def test_codex_zero_exit_without_turn_completion_is_not_success(self) -> None:
+        raw = '{"type":"item.completed","item":{"type":"agent_message","text":"Unfinished observation"}}\n'
+        self.assertFalse(CodexAdapter()._is_success(0, raw, ""))
+
     def test_agy_accepts_current_auto_mode_with_sandbox(self) -> None:
         command = AgyAdapter()._build_command(_task({"mode": "auto"}))
         self.assertEqual(command[command.index("--mode") + 1], "auto")
