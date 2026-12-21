@@ -241,7 +241,7 @@ class ShimAdapterBase:
             output_path=str(handle.provider_result_path),
             error_kind=error_kind,
             exit_code=return_code,
-            message="completed",
+            message="completed" if success else "provider exited with code {} without a successful result".format(return_code),
         )
 
     def cancel(self, ref: TaskRunRef) -> None:

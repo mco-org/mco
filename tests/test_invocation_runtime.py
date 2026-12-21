@@ -4,6 +4,7 @@ import contextlib
 import json
 import io
 import subprocess
+import sys
 import threading
 import tempfile
 import time
@@ -1243,6 +1244,37 @@ class InvocationRuntimeCliTests(unittest.TestCase):
         self.assertEqual(payload["status"], "partial")
         self.assertEqual({item["invocation_id"]: item["status"] for item in payload["outputs"]}, {"good": "success", "bad": "failed"})
         self.assertEqual(next(item for item in payload["outputs"] if item["invocation_id"] == "good")["output"], "answer for good-model")
+
+    def test_codex_process_exit_without_terminal_turn_is_failed_with_exit_reason(self) -> None:
+        cases = [
+            (0, {"type": "item.completed", "item": {"type": "agent_message", "text": "Unfinished observation"}}),
+            (1, {"type": "turn.failed", "error": {"message": "turn failed"}}),
+        ]
+        for exit_code, event in cases:
+            with self.subTest(exit_code=exit_code):
+                adapter = CodexAdapter()
+                script = "import sys; print({!r}); sys.exit({})".format(json.dumps(event), exit_code)
+                with tempfile.TemporaryDirectory() as repo, patch.object(
+                    adapter, "_build_command", return_value=[sys.executable, "-c", script]
+                ):
+                    payload = run_invocations(
+                        invocations=parse_invocations(["codex:default"], ["."]),
+                        adapters={"codex": adapter},
+                        repo_root=repo,
+                        prompt="review",
+                        timeout_seconds=30,
+                        provider_permissions={},
+                        allow_paths=["."],
+                    )
+
+                output = payload["outputs"][0]
+                self.assertEqual(payload["status"], "failed")
+                self.assertEqual(output["status"], "failed")
+                self.assertEqual(output["exit_code"], exit_code)
+                self.assertEqual(
+                    output["error"],
+                    "provider exited with code {} without a successful result".format(exit_code),
+                )
 
     def test_cli_returns_decoded_protocol_answer_instead_of_event_json(self) -> None:
         adapter = ProtocolFakeAdapter()
